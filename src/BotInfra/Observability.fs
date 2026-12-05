@@ -100,6 +100,7 @@ module Observability =
                         ]
                     )
                     .AddSource(activitySourceName)
+                    .AddSource(OcrPolling.activitySource.Name)
                     .AddSource("BotInfra.EventStore")
                 getEnvWith "OTEL_EXPORTER_OTLP_ENDPOINT" (fun endpoint ->
                     %builder.AddOtlpExporter(fun options ->
