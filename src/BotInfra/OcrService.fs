@@ -16,9 +16,15 @@ type OcrAnalysis =
     { RawJson: string
       Text: string }
 
+[<RequireQualifiedAccess>]
+type OcrResult =
+    | Completed of OcrAnalysis
+    | NoResult
+    | TimedOut
+
 [<AllowNullLiteral>]
 type IBotOcr =
-    abstract member AnalyzeImageBytes: imageBytes: ReadOnlyMemory<byte> -> Task<OcrAnalysis | null>
+    abstract member AnalyzeImageBytes: imageBytes: ReadOnlyMemory<byte> -> Task<OcrResult>
 
 /// Configuration for the shared OCR service. Bots populate from their own config records.
 type BotOcrConfig =
@@ -110,10 +116,10 @@ type AzureBotOcr(options: IOptions<BotOcrConfig>, logger: ILogger<AzureBotOcr>, 
                     if not warnedDisabled then
                         logger.LogWarning("OCR is disabled (OCR_ENABLED setting is false); Azure OCR call skipped")
                         warnedDisabled <- true
-                    return (null: OcrAnalysis | null)
+                    return OcrResult.NoResult
                 elif String.IsNullOrWhiteSpace config.AzureOcrEndpoint || String.IsNullOrWhiteSpace config.AzureOcrKey then
                     logger.LogWarning("OCR is enabled but Azure configuration is missing")
-                    return (null: OcrAnalysis | null)
+                    return OcrResult.NoResult
                 else
                     // reset the once-flag so a later toggle back to disabled will warn again
                     warnedDisabled <- false
@@ -129,33 +135,27 @@ type AzureBotOcr(options: IOptions<BotOcrConfig>, logger: ILogger<AzureBotOcr>, 
                         if isNull text then
                             logger.LogWarning("Azure OCR returned no readable text")
                         let rawJson = operation.GetRawResponse().Content.ToString()
-                        return { RawJson = rawJson; Text = text }
+                        return OcrResult.Completed { RawJson = rawJson; Text = text }
                     with
                     | failure when deadline.IsCancellationRequested && isCancellation failure ->
                         logger.LogWarning("Azure OCR exceeded its {DeadlineSeconds}-second deadline", seconds)
-                        return (null: OcrAnalysis | null)
+                        return OcrResult.TimedOut
+                    | :? AggregateException as retries when retries.Flatten().InnerExceptions |> Seq.tryLast |> Option.exists isCancellation ->
+                        logger.LogWarning(retries, "Azure OCR network request timed out after retries")
+                        return OcrResult.TimedOut
                     | :? RequestFailedException as rfe when rfe.Status = 400 && hasInvalidDimensions rfe ->
                         match Activity.Current with
                         | null -> ()
                         | activity -> activity.SetTag("ocr.skipped", true).SetTag("ocr.skipReason", "invalid-image-dimensions") |> ignore
                         logger.LogDebug("Skipping OCR: image dimensions are outside Azure's supported range")
-                        return (null: OcrAnalysis | null)
+                        return OcrResult.NoResult
                     | :? RequestFailedException as rfe when rfe.Status > 0 ->
-                        // The service responded with an HTTP error (e.g. 404 misconfigured endpoint,
-                        // 403 VNet block, 500), already retried by the SDK where applicable. Logged at
-                        // Error: a non-2xx that survives retries means OCR is broken (usually config or
-                        // access), not a transient blip. We still degrade to "no usable OCR text" (null)
-                        // so downstream uses the field-based classification ("no barcode"/"partial") —
-                        // a ZXing-decoded barcode is still usable — rather than crashing the handler.
+                        // A local barcode can still be usable after an HTTP error.
                         logger.LogError(rfe, "Azure OCR returned HTTP {Status}", rfe.Status)
-                        return (null: OcrAnalysis | null)
+                        return OcrResult.NoResult
                     | ex ->
-                        // Transport failure (network/timeout, no HTTP response), already retried by the
-                        // SDK. Re-throw so callers can tell a *backend failure* apart from a no-text
-                        // result. Every caller wraps this in its own try/with, so re-throwing never
-                        // crashes a handler. (reraise() isn't usable inside a task CE, so dispatch the
-                        // captured exception preserving its stack.)
+                        // Preserve the transport exception so callers can distinguish backend failure from empty text.
                         logger.LogWarning(ex, "Failed to reach Azure OCR")
                         System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex)
-                        return (null: OcrAnalysis | null)
+                        return OcrResult.NoResult
             }

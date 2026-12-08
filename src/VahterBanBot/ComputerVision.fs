@@ -35,7 +35,10 @@ type BotOcrComputerVision(botOcr: IBotOcr, tg: ITelegramApi, logger: ILogger<Bot
                             let filePath = afterBot.Substring(slashIdx + 1)
                             let! fileBytes = tg.DownloadFile filePath
                             let bytes = ReadOnlyMemory<byte>(StickerOcr.prepareReadImage fileBytes)
-                            return! botOcr.AnalyzeImageBytes(bytes)
+                            let! result = botOcr.AnalyzeImageBytes(bytes)
+                            match result with
+                            | OcrResult.Completed analysis -> return analysis
+                            | OcrResult.NoResult | OcrResult.TimedOut -> return (null: OcrAnalysis | null)
                 with ex ->
                     logger.LogError("Failed to download or OCR Telegram file ({ErrorType})", ex.GetType().Name)
                     return (null: OcrAnalysis | null)
