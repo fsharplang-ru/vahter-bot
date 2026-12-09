@@ -12,6 +12,8 @@
     <Compile Include="EventStore.fs" />
     <Compile Include="LiveOptions.fs" />
     <Compile Include="OcrService.fs" />
+    <Compile Include="VisionOcr.fs" />
+    <Compile Include="DocumentIntelligenceOcr.fs" />
     <Compile Include="DbSettings.fs" />
     <Compile Include="Readiness.fs" />
     <Compile Include="SettingsNotify.fs" />
@@ -29,6 +31,7 @@
 
   <ItemGroup>
     <PackageReference Include="Azure.AI.DocumentIntelligence" />
+    <PackageReference Include="Azure.AI.Vision.ImageAnalysis" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="Npgsql" />
     <PackageReference Include="Npgsql.OpenTelemetry" />

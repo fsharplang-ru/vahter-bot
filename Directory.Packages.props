@@ -16,7 +16,8 @@
     <!-- Azure OpenAI SDK (LLM triage; SDK-native retry honors Retry-After on 429) -->
     <PackageVersion Include="Azure.AI.OpenAI" Version="2.9.0-beta.1" />
 
-    <!-- Document Intelligence Read OCR -->
+    <!-- Azure OCR SDKs -->
+    <PackageVersion Include="Azure.AI.Vision.ImageAnalysis" Version="1.0.0" />
     <PackageVersion Include="Azure.AI.DocumentIntelligence" Version="1.0.0" />
 
     <!-- Kubernetes (Fizruk: scale Deployments, read pods/nodes/logs) -->

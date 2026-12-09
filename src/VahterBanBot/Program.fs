@@ -93,8 +93,10 @@ let buildBotConf settings =
       OcrEnabled = getSettingOr "OCR_ENABLED" "false" |> bool.Parse
       OcrDeadlineSeconds = boundedSeconds "OCR_DEADLINE_SECONDS" (string BotOcrConfig.DefaultDeadlineSeconds) 1 BotOcrConfig.DefaultDeadlineSeconds
       OcrMaxFileSizeBytes = getSettingOr "OCR_MAX_FILE_SIZE_BYTES" (string (20L * 1024L * 1024L)) |> int64
-      AzureOcrEndpoint = getSettingOr "DOCUMENT_INTELLIGENCE_ENDPOINT" (getEnvOr "DOCUMENT_INTELLIGENCE_ENDPOINT" "")
-      AzureOcrKey = getEnvOr "DOCUMENT_INTELLIGENCE_KEY" ""
+      AzureOcrEndpoint = getSettingOr "AZURE_OCR_ENDPOINT" (getEnvOr "AZURE_OCR_ENDPOINT" "")
+      AzureOcrKey = getEnvOr "AZURE_OCR_KEY" ""
+      DocumentIntelligenceEndpoint = getSettingOr "DOCUMENT_INTELLIGENCE_ENDPOINT" (getEnvOr "DOCUMENT_INTELLIGENCE_ENDPOINT" "")
+      DocumentIntelligenceKey = getEnvOr "DOCUMENT_INTELLIGENCE_KEY" ""
       MlEnabled = getSettingOr "ML_ENABLED" "false" |> bool.Parse
       MlRetrainScheduledTime =
           let s = getSettingOr "ML_RETRAIN_SCHEDULED_TIME_UTC" "23:30"
@@ -207,7 +209,9 @@ let ocrConfigOf (c: BotConfiguration) =
       DeadlineSeconds = c.OcrDeadlineSeconds
       OcrMaxFileSizeBytes = c.OcrMaxFileSizeBytes
       AzureOcrEndpoint    = c.AzureOcrEndpoint
-      AzureOcrKey         = c.AzureOcrKey }
+      AzureOcrKey         = c.AzureOcrKey
+      DocumentIntelligenceEndpoint = c.DocumentIntelligenceEndpoint
+      DocumentIntelligenceKey = c.DocumentIntelligenceKey }
 
 let botConfOptions = LiveOptions(buildBotConf dbSettings)
 let botOcrOptions  = LiveOptions(ocrConfigOf botConfOptions.Value)
@@ -279,14 +283,8 @@ WebhookHost.configureSharedServices webhookCfg builder
     .AddHostedService<BotCommandsSetupService>()
     .AddHostedService<UpdateChatAdmins>()
 
-// OCR: register shared IBotOcr (Document Intelligence SDK; SDK-native retry), then the VahterBanBot
-// adapter that keeps the IComputerVision interface.
 %builder.Services.AddSingleton<IOptions<BotOcrConfig>>(botOcrOptions)
-%builder.Services.AddSingleton<IBotOcr>(fun sp ->
-    AzureBotOcr(
-        sp.GetRequiredService<IOptions<BotOcrConfig>>(),
-        sp.GetRequiredService<ILogger<AzureBotOcr>>(),
-        null) :> IBotOcr)
+%builder.Services.AddSingleton<IBotOcr, VisionOcr>()
 %builder.Services.AddSingleton<IComputerVision, BotOcrComputerVision>()
 %builder.Services.AddHttpClient("typesafe-jev")
     .ConfigurePrimaryHttpMessageHandler(fun () -> new System.Net.Http.HttpClientHandler(AllowAutoRedirect = false) :> System.Net.Http.HttpMessageHandler)
