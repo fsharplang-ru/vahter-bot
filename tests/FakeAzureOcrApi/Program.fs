@@ -6,7 +6,9 @@ open FakeAzureOcrApi.Handlers
 let builder = WebApplication.CreateBuilder()
 let app = builder.Build()
 
-app.MapPost("/documentintelligence/documentModels/prebuilt-read:analyze", Func<HttpContext, Threading.Tasks.Task>(fun ctx -> handleAnalyze ctx))
+app.MapPost("/computervision/imageanalysis:analyze", Func<HttpContext, Threading.Tasks.Task>(fun ctx -> handleAnalyze false ctx))
+|> ignore
+app.MapPost("/documentintelligence/documentModels/prebuilt-read:analyze", Func<HttpContext, Threading.Tasks.Task>(fun ctx -> handleAnalyze true ctx))
 |> ignore
 app.MapGet("/documentintelligence/documentModels/prebuilt-read/analyzeResults/{id}", Func<HttpContext, Threading.Tasks.Task>(fun ctx -> handleAnalyzeResult ctx))
 |> ignore

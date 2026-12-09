@@ -27,7 +27,7 @@ module Handlers =
             do! ctx.Response.Body.WriteAsync(bytes.AsMemory(0, bytes.Length))
         }
 
-    let handleAnalyze (ctx: HttpContext) =
+    let handleAnalyze isDocument (ctx: HttpContext) =
         task {
             let url = ctx.Request.Path.ToString() + ctx.Request.QueryString.ToString()
             let! body = readBody ctx
@@ -44,7 +44,9 @@ module Handlers =
                 | Some s ->
                     let em = if isNull (box s.errorMode) then "" else s.errorMode
                     s.status, s.body, s.delayMs, em
-                | None -> Store.responseStatus, Store.responseBody, Store.responseDelayMs, Store.responseErrorMode
+                | None ->
+                    let defaultBody = if isDocument then Store.defaultDocumentResponse else Store.defaultVisionResponse
+                    Store.responseStatus, defaultArg Store.responseBody defaultBody, Store.responseDelayMs, Store.responseErrorMode
 
             if delayMs > 0 then
                 do! Task.Delay(delayMs)
@@ -57,7 +59,7 @@ module Handlers =
                 // Stall well past the client's HttpClient.Timeout so it cancels first.
                 do! Task.Delay(10_000)
                 do! respondJson ctx status respBody
-            | _ when status = 200 ->
+            | _ when isDocument && status = 200 ->
                 let id = Guid.NewGuid().ToString()
                 Store.operations[id] <- respBody
                 let location = $"{ctx.Request.Scheme}://{ctx.Request.Host}/documentintelligence/documentModels/prebuilt-read/analyzeResults/{id}"
@@ -780,7 +782,7 @@ module Handlers =
                 | null -> do! respondJson ctx (int HttpStatusCode.BadRequest) """{"ok":false}"""
                 | payload ->
                     Store.responseStatus <- payload.status
-                    Store.responseBody <- payload.body
+                    Store.responseBody <- Some payload.body
                     do! respondJson ctx 200 """{"ok":true}"""
             with _ ->
                 do! respondJson ctx (int HttpStatusCode.BadRequest) """{"ok":false}"""

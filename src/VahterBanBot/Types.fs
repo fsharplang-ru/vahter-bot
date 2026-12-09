@@ -459,6 +459,8 @@ type BotConfiguration =
       OcrMaxFileSizeBytes: int64
       AzureOcrEndpoint: string
       AzureOcrKey: string
+      DocumentIntelligenceEndpoint: string
+      DocumentIntelligenceKey: string
       MlEnabled: bool
       MlRetrainScheduledTime: TimeSpan
       /// When false, the scheduled daily ML retrain is skipped (the loaded model stays put).

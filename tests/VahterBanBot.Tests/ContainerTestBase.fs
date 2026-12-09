@@ -85,7 +85,7 @@ module private VahterTestConfig =
         let envVars =
             if mlEnabled then
                 envVars @ [
-                    "DOCUMENT_INTELLIGENCE_KEY", "secret-ocr-key"
+                    "AZURE_OCR_KEY", "secret-ocr-key"
                     "AZURE_OPENAI_KEY", "fake-llm-key"
                 ]
             else envVars
@@ -162,7 +162,7 @@ type VahterTestContainers(mlEnabled: bool, extraEnvVars: (string * string) list)
                     "ML_SPAM_AUTOBAN_SCORE_THRESHOLD",     "-4.0",  "FREE_FORM",    "ML_SPAM_AUTOBAN"
                     "OCR_ENABLED",                         "true",  "FEATURE_FLAG", "OCR"
                     "OCR_MAX_FILE_SIZE_BYTES",             (20L * 1024L * 1024L).ToString(), "FREE_FORM", "OCR"
-                    "DOCUMENT_INTELLIGENCE_ENDPOINT",                  $"http://{VahterTestConfig.fakeAzureAlias}:8081", "FREE_FORM", "OCR"
+                    "AZURE_OCR_ENDPOINT",                  $"http://{VahterTestConfig.fakeAzureAlias}:8081", "FREE_FORM", "OCR"
                     "REACTION_SPAM_ENABLED",               "true",  "FEATURE_FLAG", "REACTION_SPAM"
                     "REACTION_SPAM_MIN_MESSAGES",          "3",     "FREE_FORM",    "REACTION_SPAM"
                     "REACTION_SPAM_MAX_REACTIONS",         "5",     "FREE_FORM",    "REACTION_SPAM"
@@ -191,7 +191,8 @@ type VahterTestContainers(mlEnabled: bool, extraEnvVars: (string * string) list)
     member this.Uri = this.BotHttp.BaseAddress
 
     member this.SetOcrText(text: string) = task {
-        let ocrJson = JsonSerializer.Serialize({| status = "succeeded"; analyzeResult = {| modelId = "prebuilt-read"; content = text; pages = Array.empty<obj> |} |})
+        let line = {| text = text; boundingPolygon = Array.empty<obj>; words = Array.empty<obj> |}
+        let ocrJson = JsonSerializer.Serialize({| modelVersion = "test"; metadata = {| width = 100; height = 100 |}; readResult = {| blocks = [| {| lines = [| line |] |} |] |} |})
         do! this.SetAzureOcrResponse(200, ocrJson)
     }
 
@@ -205,7 +206,7 @@ type VahterTestContainers(mlEnabled: bool, extraEnvVars: (string * string) list)
             use doc = JsonDocument.Parse(json)
             return
                 doc.RootElement.EnumerateArray()
-                |> Seq.filter (fun el -> el.GetProperty("url").GetString().StartsWith("/documentintelligence/documentModels/prebuilt-read:analyze"))
+                |> Seq.filter (fun el -> el.GetProperty("url").GetString().StartsWith("/computervision/imageanalysis:analyze"))
                 |> Seq.length
     }
 
