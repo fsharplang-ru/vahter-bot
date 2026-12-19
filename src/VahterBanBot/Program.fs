@@ -299,8 +299,7 @@ let app = builder.Build()
 
 // Ensure bot user record exists in DB (result not needed -- identity comes from BotConfiguration.BotActor)
 let startupBotConf = botConfOptions.Value
-// NOTE(project-agent): intentional blocking call. One-time startup seeding after the host is
-// built but before it runs; ASP.NET Core has no SynchronizationContext so this cannot deadlock.
+// Seed the bot identity before the host accepts updates.
 (app.Services.GetRequiredService<DbService>().UpsertUser(startupBotConf.BotUserId, Some startupBotConf.BotUserName)).Result |> ignore
 
 // Readiness: DB ping (cached) + ML model load state. Used by startupProbe today;
